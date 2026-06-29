@@ -39,9 +39,11 @@ class ELFLoader : public Binary
         addr_t m_entry;
         vector<uint8_t> m_data;
         vector<pair<addr_t, addr_t>> m_exec_ranges;
+        vector<tuple<uint64_t, addr_t, uint64_t>> m_file_map;
         vector<pair<addr_t, string>> m_exports;
         vector<ImportEntry> m_imports;
         map<addr_t, string> m_symbols;
+        string m_needed_libs;
 
         addr_t m_init_array;
         size_t m_init_array_size;
