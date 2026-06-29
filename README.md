@@ -1,0 +1,419 @@
+# cfgrip
+
+PE/ELF x86/x64 CFG extractor. Takes a binary in, disassembles it, resolves every jump and call (GOT, jump tables, register tracing), and exports the full control flow graph as structured JSON.
+
+## why
+
+You need to know exactly where every branch goes. Not for reading — for patching. Feed the JSON into Zydis or AsmJit, locate the exact instruction you need to hook or modify, and write back. Anti-cheat teams use it to map out game binaries. RE people use it to lift code into their own analysis pipelines. Software analysts trace execution paths without running the binary.
+
+cfgrip gives you the map. What you do with it is up to you.
+
+## what it extracts
+
+For every binary cfgrip processes, it produces:
+
+- **Function list** with addresses and names (entry point, exports, discovered via `call` instructions)
+- **Basic blocks** per function — instruction sequences terminated by branches, calls, returns, or traps
+- **Control flow edges** — successors of each block (direct branches, fall-through, indirect targets)
+- **Import table** — resolved library imports with addresses
+- **Indirect targets** — GOT-resolved calls, jump table entries, register-traced branches, and unresolved ones (marked as such)
+
+It handles indirect branches by:
+1. Checking the **GOT** (Global Offset Table) for known imports
+2. Scanning backward for **LEA instructions** to locate jump tables, then reading table entries
+3. **Tracing registers** backward through `mov`/`lea` chains to find concrete addresses
+
+## usage
+
+```
+cfgrip <binary>
+```
+
+That's it. Feed it a binary, get `<binary>.cfg` as output.
+
+---
+Example:
+```
+cfgrip.exe tests\example1.exe
+format: PE
+arch: x86-64
+entry: 0x1400054bc
+imports: 85
+  0x140020000 EncodePointer (KERNEL32.dll)
+  0x140020008 DecodePointer (KERNEL32.dll)
+  0x140020010 EnterCriticalSection (KERNEL32.dll)
+  0x140020018 LeaveCriticalSection (KERNEL32.dll)
+  0x140020020 InitializeCriticalSectionEx (KERNEL32.dll)
+  0x140020028 DeleteCriticalSection (KERNEL32.dll)
+  0x140020030 MultiByteToWideChar (KERNEL32.dll)
+  0x140020038 WideCharToMultiByte (KERNEL32.dll)
+  0x140020040 LCMapStringEx (KERNEL32.dll)
+  0x140020048 GetStringTypeW (KERNEL32.dll)
+  0x140020050 GetCPInfo (KERNEL32.dll)
+  0x140020058 RtlCaptureContext (KERNEL32.dll)
+  0x140020060 RtlLookupFunctionEntry (KERNEL32.dll)
+  0x140020068 RtlVirtualUnwind (KERNEL32.dll)
+  0x140020070 UnhandledExceptionFilter (KERNEL32.dll)
+  0x140020078 SetUnhandledExceptionFilter (KERNEL32.dll)
+  0x140020080 GetCurrentProcess (KERNEL32.dll)
+  0x140020088 TerminateProcess (KERNEL32.dll)
+  0x140020090 IsProcessorFeaturePresent (KERNEL32.dll)
+  0x140020098 QueryPerformanceCounter (KERNEL32.dll)
+  0x1400200a0 GetCurrentProcessId (KERNEL32.dll)
+  0x1400200a8 GetCurrentThreadId (KERNEL32.dll)
+  0x1400200b0 GetSystemTimeAsFileTime (KERNEL32.dll)
+  0x1400200b8 InitializeSListHead (KERNEL32.dll)
+  0x1400200c0 IsDebuggerPresent (KERNEL32.dll)
+  0x1400200c8 GetStartupInfoW (KERNEL32.dll)
+  0x1400200d0 GetModuleHandleW (KERNEL32.dll)
+  0x1400200d8 WriteConsoleW (KERNEL32.dll)
+  0x1400200e0 RtlPcToFileHeader (KERNEL32.dll)
+  0x1400200e8 RaiseException (KERNEL32.dll)
+  0x1400200f0 RtlUnwindEx (KERNEL32.dll)
+  0x1400200f8 GetLastError (KERNEL32.dll)
+  0x140020100 SetLastError (KERNEL32.dll)
+  0x140020108 InitializeCriticalSectionAndSpinCount (KERNEL32.dll)
+  0x140020110 TlsAlloc (KERNEL32.dll)
+  0x140020118 TlsGetValue (KERNEL32.dll)
+  0x140020120 TlsSetValue (KERNEL32.dll)
+  0x140020128 TlsFree (KERNEL32.dll)
+  0x140020130 FreeLibrary (KERNEL32.dll)
+  0x140020138 GetProcAddress (KERNEL32.dll)
+  0x140020140 LoadLibraryExW (KERNEL32.dll)
+  0x140020148 GetStdHandle (KERNEL32.dll)
+  0x140020150 WriteFile (KERNEL32.dll)
+  0x140020158 GetModuleFileNameW (KERNEL32.dll)
+  0x140020160 ExitProcess (KERNEL32.dll)
+  0x140020168 GetModuleHandleExW (KERNEL32.dll)
+  0x140020170 GetCommandLineA (KERNEL32.dll)
+  0x140020178 GetCommandLineW (KERNEL32.dll)
+  0x140020180 HeapAlloc (KERNEL32.dll)
+  0x140020188 HeapFree (KERNEL32.dll)
+  0x140020190 FlsAlloc (KERNEL32.dll)
+  0x140020198 FlsGetValue (KERNEL32.dll)
+  0x1400201a0 FlsSetValue (KERNEL32.dll)
+  0x1400201a8 FlsFree (KERNEL32.dll)
+  0x1400201b0 VirtualProtect (KERNEL32.dll)
+  0x1400201b8 CompareStringW (KERNEL32.dll)
+  0x1400201c0 LCMapStringW (KERNEL32.dll)
+  0x1400201c8 GetLocaleInfoW (KERNEL32.dll)
+  0x1400201d0 IsValidLocale (KERNEL32.dll)
+  0x1400201d8 GetUserDefaultLCID (KERNEL32.dll)
+  0x1400201e0 EnumSystemLocalesW (KERNEL32.dll)
+  0x1400201e8 GetFileType (KERNEL32.dll)
+  0x1400201f0 CloseHandle (KERNEL32.dll)
+  0x1400201f8 FlushFileBuffers (KERNEL32.dll)
+  0x140020200 GetConsoleOutputCP (KERNEL32.dll)
+  0x140020208 GetConsoleMode (KERNEL32.dll)
+  0x140020210 ReadFile (KERNEL32.dll)
+  0x140020218 GetFileSizeEx (KERNEL32.dll)
+  0x140020220 SetFilePointerEx (KERNEL32.dll)
+  0x140020228 ReadConsoleW (KERNEL32.dll)
+  0x140020230 HeapReAlloc (KERNEL32.dll)
+  0x140020238 FindClose (KERNEL32.dll)
+  0x140020240 FindFirstFileExW (KERNEL32.dll)
+  0x140020248 FindNextFileW (KERNEL32.dll)
+  0x140020250 IsValidCodePage (KERNEL32.dll)
+  0x140020258 GetACP (KERNEL32.dll)
+  0x140020260 GetOEMCP (KERNEL32.dll)
+  0x140020268 GetEnvironmentStringsW (KERNEL32.dll)
+  0x140020270 FreeEnvironmentStringsW (KERNEL32.dll)
+  0x140020278 SetEnvironmentVariableW (KERNEL32.dll)
+  0x140020280 SetStdHandle (KERNEL32.dll)
+  0x140020288 GetProcessHeap (KERNEL32.dll)
+  0x140020290 HeapSize (KERNEL32.dll)
+  0x140020298 CreateFileW (KERNEL32.dll)
+  0x1400202a0 RtlUnwind (KERNEL32.dll)
+functions: 422
+indirect targets: 1372
+cfg written to: tests\example1.exe.cfg
+```
+---
+
+## the output format
+
+The `.cfg` file is structured JSON. Here's what it looks like:
+```
+{
+  "binary": "tests\\example1.exe",
+  "arch": "x86-64",
+  "format": "PE",
+  "entry_point": "0x1400054bc",
+  "imports": [
+    {
+      "address": "0x140020000",
+      "name": "EncodePointer",
+      "library": "KERNEL32.dll"
+    },
+    {
+      "address": "0x140020008",
+      "name": "DecodePointer",
+      "library": "KERNEL32.dll"
+    },
+    {
+      "address": "0x140020010",
+      "name": "EnterCriticalSection",
+      "library": "KERNEL32.dll"
+    },
+    {
+      "address": "0x140020018",
+      "name": "LeaveCriticalSection",
+      "library": "KERNEL32.dll"
+    },
+    {
+      "address": "0x140020020",
+      "name": "InitializeCriticalSectionEx",
+      "library": "KERNEL32.dll"
+    },
+    ...
+    ...
+    ...
+  "functions": [
+    {
+      "address": "0x1400054bc",
+      "name": "entry",
+      "blocks": [
+        {
+          "address": "0x1400054bc",
+          "size": 4,
+          "is_prolog": false,
+          "is_epilog": false,
+          "instructions": [
+            {
+              "address": "0x1400054bc",
+              "size": 4,
+              "mnemonic": "sub",
+              "operands": "rsp, 0x28"
+            },
+            {
+              "address": "0x1400054c0",
+              "size": 5,
+              "mnemonic": "call",
+              "operands": "0x140005d30"
+            },
+            {
+              "address": "0x1400054c5",
+              "size": 4,
+              "mnemonic": "add",
+              "operands": "rsp, 0x28"
+            },
+            {
+              "address": "0x1400054c9",
+              "size": 5,
+              "mnemonic": "jmp",
+              "operands": "0x140005340"
+            }
+          ],
+          "successors": [
+            "0x140005340"
+          ]
+        },
+        {
+          "address": "0x140005340",
+          "size": 8,
+          "is_prolog": false,
+          "is_epilog": false,
+          "instructions": [
+            {
+              "address": "0x140005340",
+              "size": 5,
+              "mnemonic": "mov",
+              "operands": "qword ptr [rsp + 8], rbx"
+            },
+            {
+              "address": "0x140005345",
+              "size": 5,
+              "mnemonic": "mov",
+              "operands": "qword ptr [rsp + 0x10], rsi"
+            },
+            {
+              "address": "0x14000534a",
+              "size": 1,
+              "mnemonic": "push",
+              "operands": "rdi"
+            },
+            {
+              "address": "0x14000534b",
+              "size": 4,
+              "mnemonic": "sub",
+              "operands": "rsp, 0x30"
+            },
+            {
+              "address": "0x14000534f",
+              "size": 5,
+              "mnemonic": "mov",
+              "operands": "ecx, 1"
+            },
+            {
+              "address": "0x140005354",
+              "size": 5,
+              "mnemonic": "call",
+              "operands": "0x14000550c"
+            },
+            {
+              "address": "0x140005359",
+              "size": 2,
+              "mnemonic": "test",
+              "operands": "al, al"
+            },
+            {
+              "address": "0x14000535b",
+              "size": 6,
+              "mnemonic": "je",
+              "operands": "0x140005497"
+            }
+          ],
+          "successors": [
+            "0x140005497",
+            "0x140005361"
+          ]
+        },
+        {
+          "address": "0x140005497",
+          "size": 15,
+          "is_prolog": false,
+          "is_epilog": false,
+          "instructions": [
+            {
+              "address": "0x140005497",
+              "size": 5,
+              "mnemonic": "mov",
+              "operands": "ecx, 7"
+            },
+            {
+              "address": "0x14000549c",
+              "size": 5,
+              "mnemonic": "call",
+              "operands": "0x140005e44"
+            },
+            {
+              "address": "0x1400054a1",
+              "size": 1,
+              "mnemonic": "nop",
+              "operands": ""
+            },
+            {
+              "address": "0x1400054a2",
+              "size": 5,
+              "mnemonic": "mov",
+              "operands": "ecx, 7"
+            },
+            {
+              "address": "0x1400054a7",
+              "size": 5,
+              "mnemonic": "call",
+              "operands": "0x140005e44"
+            },
+            {
+              "address": "0x1400054ac",
+              "size": 2,
+              "mnemonic": "mov",
+              "operands": "ecx, ebx"
+            },
+            {
+              "address": "0x1400054ae",
+              "size": 5,
+              "mnemonic": "call",
+              "operands": "0x14000ec14"
+            },
+            {
+              "address": "0x1400054b3",
+              "size": 1,
+              "mnemonic": "nop",
+              "operands": ""
+            },
+            {
+              "address": "0x1400054b4",
+              "size": 2,
+              "mnemonic": "mov",
+              "operands": "ecx, ebx"
+            },
+            {
+              "address": "0x1400054b6",
+              "size": 5,
+              "mnemonic": "call",
+              "operands": "0x14000ebcc"
+            },
+            {
+              "address": "0x1400054bb",
+              "size": 1,
+              "mnemonic": "nop",
+              "operands": ""
+            },
+            {
+              "address": "0x1400054bc",
+              "size": 4,
+              "mnemonic": "sub",
+              "operands": "rsp, 0x28"
+            },
+            {
+              "address": "0x1400054c0",
+              "size": 5,
+              "mnemonic": "call",
+              "operands": "0x140005d30"
+            },
+            {
+              "address": "0x1400054c5",
+              "size": 4,
+              "mnemonic": "add",
+              "operands": "rsp, 0x28"
+            },
+            {
+              "address": "0x1400054c9",
+              "size": 5,
+              "mnemonic": "jmp",
+              "operands": "0x140005340"
+            }
+          ],
+          "successors": [
+            "0x140005340"
+          ]
+        },
+        ...
+        ...
+        ...
+```
+
+## building
+
+Requires CMake and a C++17 compiler. Capstone is fetched automatically.
+
+```
+cmake -B build
+cmake --build build --config Release
+./build/cfgrip <binary>
+```
+
+Or on Windows with Visual Studio:
+
+```
+cmake -B build -S .
+cmake --build build --config Release
+.\build\Release\cfgrip.exe <binary>
+```
+
+---
+
+<img width="855" height="976" alt="image" src="https://github.com/user-attachments/assets/69018295-e3a7-4e86-a66a-4a9de448ad00" />
+
+<img width="774" height="654" alt="image" src="https://github.com/user-attachments/assets/a2918f3b-caa9-4bbc-be19-bb06d74bd177" />
+
+---
+
+## what it supports
+
+| | | |
+|---|---|:-:|
+| **Formats** | PE (32/64-bit) | YES |
+| | ELF (64-bit) | YES |
+| **Architectures** | x86 | YES |
+| | x86-64 | YES |
+| **Indirect calls** | GOT resolution | YES |
+| | Jump table detection | YES |
+| | Backward register tracing | YES |
+| **Function discovery** | Entry point | YES |
+| | Exports | YES |
+| | `call` targets | YES |
+| | Prolog scanning (`push rbp`, CET `endbr64`) | YES |
+
+
