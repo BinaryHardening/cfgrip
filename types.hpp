@@ -28,6 +28,12 @@ struct IndirectTarget
     bool resolved;
 };
 
+struct XrefEntry
+{
+    addr_t target;
+    vector<pair<addr_t, string>> callers;
+};
+
 struct Instruction
 {
     addr_t address;
@@ -35,6 +41,7 @@ struct Instruction
     string mnemonic;
     string operands;
     uint8_t size;
+    int64_t stack_offset = 0;
 };
 
 struct BasicBlock
@@ -62,6 +69,7 @@ struct CFG
     vector<Function> functions;
     vector<ImportEntry> imports;
     vector<IndirectTarget> indirect_targets;
+    vector<XrefEntry> xrefs;
 
     static string escapeJSON(const string& s)
     {
@@ -140,7 +148,8 @@ struct CFG
                     os << "              \"address\": \"0x" << hex << inst.address << "\",\n";
                     os << "              \"size\": " << dec << (int)inst.size << ",\n";
                     os << "              \"mnemonic\": \"" << escapeJSON(inst.mnemonic) << "\",\n";
-                    os << "              \"operands\": \"" << escapeJSON(inst.operands) << "\"\n";
+                    os << "              \"operands\": \"" << escapeJSON(inst.operands) << "\",\n";
+                    os << "              \"stack_offset\": " << dec << inst.stack_offset << "\n";
                     os << "            }";
                     if (k < b.instructions.size() - 1) os << ",";
                     os << "\n";
@@ -162,7 +171,34 @@ struct CFG
             if (i < functions.size() - 1) os << ",";
             os << "\n";
         }
-        os << "  ]\n";
+        if (!xrefs.empty())
+        {
+            os << "  ],\n";
+            os << "  \"xrefs\": [\n";
+            for (size_t i = 0; i < xrefs.size(); ++i) {
+                const auto& x = xrefs[i];
+                os << "    {\n";
+                os << "      \"target\": \"0x" << hex << x.target << "\",\n";
+                os << "      \"callers\": [\n";
+                for (size_t j = 0; j < x.callers.size(); ++j) {
+                    os << "        {\n";
+                    os << "          \"address\": \"0x" << hex << x.callers[j].first << "\",\n";
+                    os << "          \"type\": \"" << escapeJSON(x.callers[j].second) << "\"\n";
+                    os << "        }";
+                    if (j < x.callers.size() - 1) os << ",";
+                    os << "\n";
+                }
+                os << "      ]\n";
+                os << "    }";
+                if (i < xrefs.size() - 1) os << ",";
+                os << "\n";
+            }
+            os << "  ]\n";
+        }
+        else
+        {
+            os << "  ]\n";
+        }
         os << "}\n";
         return os.str();
     }

@@ -7,11 +7,12 @@ int main(int argc, char* argv[])
 {
     if (argc < 2)
     {
-        cerr << "usage: cfgrip [--subs-only] <binary>" << endl;
+        cerr << "usage: cfgrip [--subs-only] [--clean] <binary>" << endl;
         return 1;
     }
 
     bool subsOnly = false;
+    bool clean = false;
     string path;
 
     for (int i = 1; i < argc; i++)
@@ -19,13 +20,15 @@ int main(int argc, char* argv[])
         string arg = argv[i];
         if (arg == "--subs-only")
             subsOnly = true;
+        else if (arg == "--clean")
+            clean = true;
         else
             path = arg;
     }
 
     if (path.empty())
     {
-        cerr << "usage: cfgrip [--subs-only] <binary>" << endl;
+        cerr << "usage: cfgrip [--subs-only] [--clean] <binary>" << endl;
         return 1;
     }
 
@@ -74,6 +77,12 @@ int main(int argc, char* argv[])
     CFGBuilder builder(binary.get(), &dis, subsOnly);
     if (subsOnly) cout << "mode: subs-only" << endl;
     CFG cfg = builder.build();
+
+    if (clean)
+    {
+        CFGBuilder::clean(cfg);
+        cout << "clean: xrefs=" << cfg.xrefs.size() << " functions=" << cfg.functions.size() << endl;
+    }
 
     cout << "functions: " << cfg.functions.size() << endl;
     cout << "indirect targets: " << cfg.indirect_targets.size() << endl;

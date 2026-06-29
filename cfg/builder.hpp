@@ -11,6 +11,7 @@ class CFGBuilder
     public:
         CFGBuilder(Binary* binary, Disassembler* disasm, bool subsOnly = false);
         CFG build();
+        static void clean(CFG& cfg);
 
     private:
         void buildGotMap();
