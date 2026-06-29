@@ -17,8 +17,8 @@ static bool regMatch(const string& op, const string& target)
     return norm(op) == norm(target) || op == target;
 }
 
-CFGBuilder::CFGBuilder(Binary* binary, Disassembler* disasm)
-    : m_bin(binary), m_dis(disasm) {}
+CFGBuilder::CFGBuilder(Binary* binary, Disassembler* disasm, bool subsOnly)
+    : m_bin(binary), m_dis(disasm), m_subs_only(subsOnly) {}
 
 bool CFGBuilder::isVisited(addr_t addr)
 {
@@ -487,8 +487,11 @@ CFG CFGBuilder::build()
         process(ep, ep_name);
     }
 
-    for (const auto& exp : m_bin->getExportedFunctions())
-        pending.push(exp.first);
+    if (!m_subs_only)
+    {
+        for (const auto& exp : m_bin->getExportedFunctions())
+            pending.push(exp.first);
+    }
 
     map<addr_t, string> imp_map;
     for (const auto& imp : m_bin->getImportedFunctions())
@@ -521,8 +524,11 @@ CFG CFGBuilder::build()
                         if (!built.count(t)) pending.push(t);
                 }
 
-        for (auto p : m_prologs)
-            if (!built.count(p)) pending.push(p);
+        if (!m_subs_only)
+        {
+            for (auto p : m_prologs)
+                if (!built.count(p)) pending.push(p);
+        }
     }
 
     cfg.indirect_targets = m_targets;

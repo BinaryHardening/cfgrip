@@ -7,11 +7,27 @@ int main(int argc, char* argv[])
 {
     if (argc < 2)
     {
-        cerr << "usage: cfgrip <binary>" << endl;
+        cerr << "usage: cfgrip [--subs-only] <binary>" << endl;
         return 1;
     }
 
-    string path = argv[1];
+    bool subsOnly = false;
+    string path;
+
+    for (int i = 1; i < argc; i++)
+    {
+        string arg = argv[i];
+        if (arg == "--subs-only")
+            subsOnly = true;
+        else
+            path = arg;
+    }
+
+    if (path.empty())
+    {
+        cerr << "usage: cfgrip [--subs-only] <binary>" << endl;
+        return 1;
+    }
 
     auto binary = Binary::create(path);
     if (!binary)
@@ -55,7 +71,8 @@ int main(int argc, char* argv[])
         return 1;
     }
 
-    CFGBuilder builder(binary.get(), &dis);
+    CFGBuilder builder(binary.get(), &dis, subsOnly);
+    if (subsOnly) cout << "mode: subs-only" << endl;
     CFG cfg = builder.build();
 
     cout << "functions: " << cfg.functions.size() << endl;

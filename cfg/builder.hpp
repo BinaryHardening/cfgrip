@@ -9,7 +9,7 @@
 class CFGBuilder
 {
     public:
-        CFGBuilder(Binary* binary, Disassembler* disasm);
+        CFGBuilder(Binary* binary, Disassembler* disasm, bool subsOnly = false);
         CFG build();
 
     private:
@@ -27,6 +27,7 @@ class CFGBuilder
 
         Binary* m_bin;
         Disassembler* m_dis;
+        bool m_subs_only;
         set<addr_t> m_funcs;
         set<addr_t> m_blocks;
         set<addr_t> m_prologs;
