@@ -65,11 +65,13 @@ struct CFG
     string binary_path;
     string arch_str;
     string format_str;
+    string mode_str;
     addr_t entry_point;
     vector<Function> functions;
     vector<ImportEntry> imports;
     vector<IndirectTarget> indirect_targets;
     vector<XrefEntry> xrefs;
+    bool has_stack_offsets = false;
 
     static string escapeJSON(const string& s)
     {
@@ -94,6 +96,7 @@ struct CFG
         ostringstream os;
         os << "{\n";
         os << "  \"binary\": \"" << escapeJSON(binary_path) << "\",\n";
+        os << "  \"mode\": \"" << escapeJSON(mode_str) << "\",\n";
         os << "  \"arch\": \"" << escapeJSON(arch_str) << "\",\n";
         os << "  \"format\": \"" << escapeJSON(format_str) << "\",\n";
         os << "  \"entry_point\": \"0x" << hex << entry_point << "\",\n";
@@ -148,8 +151,12 @@ struct CFG
                     os << "              \"address\": \"0x" << hex << inst.address << "\",\n";
                     os << "              \"size\": " << dec << (int)inst.size << ",\n";
                     os << "              \"mnemonic\": \"" << escapeJSON(inst.mnemonic) << "\",\n";
-                    os << "              \"operands\": \"" << escapeJSON(inst.operands) << "\",\n";
-                    os << "              \"stack_offset\": " << dec << inst.stack_offset << "\n";
+                    os << "              \"operands\": \"" << escapeJSON(inst.operands) << "\"";
+                    if (has_stack_offsets) {
+                        os << ",\n";
+                        os << "              \"stack_offset\": " << dec << inst.stack_offset;
+                    }
+                    os << "\n";
                     os << "            }";
                     if (k < b.instructions.size() - 1) os << ",";
                     os << "\n";

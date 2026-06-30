@@ -704,5 +704,6 @@ void CFGBuilder::clean(CFG& cfg)
     jumpThread(cfg);
     pruneDeadBlocks(cfg);
     computeStackDeltas(cfg);
+    cfg.has_stack_offsets = true;
     computeXrefs(cfg);
 }
