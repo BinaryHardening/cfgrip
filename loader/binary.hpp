@@ -28,6 +28,14 @@ class Binary
         virtual addr_t getImageBase() const = 0;
         virtual vector<uint8_t> readBytes(addr_t vaddr, size_t size) const = 0;
         virtual vector<pair<addr_t, addr_t>> getExecutableRanges() const = 0;
+        virtual vector<pair<addr_t, addr_t>> getDataRanges() const
+        {
+            return {};
+        }
+        virtual vector<pair<addr_t, addr_t>> getRuntimeFunctions() const
+        {
+            return {};
+        }
         virtual vector<pair<addr_t, string>> getExportedFunctions() const = 0;
         virtual vector<ImportEntry> getImportedFunctions() const
         {

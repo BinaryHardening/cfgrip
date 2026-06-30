@@ -16,6 +16,7 @@ class ELFLoader : public Binary
         addr_t getEntryPoint() const override { return m_entry; }
         addr_t getImageBase() const override { return 0; }
         vector<uint8_t> readBytes(addr_t vaddr, size_t size) const override;
+        vector<pair<addr_t, addr_t>> getDataRanges() const override;
         vector<pair<addr_t, addr_t>> getExecutableRanges() const override;
         vector<pair<addr_t, string>> getExportedFunctions() const override;
         vector<ImportEntry> getImportedFunctions() const override;
@@ -39,6 +40,7 @@ class ELFLoader : public Binary
         addr_t m_entry;
         vector<uint8_t> m_data;
         vector<pair<addr_t, addr_t>> m_exec_ranges;
+        vector<pair<addr_t, addr_t>> m_data_ranges;
         vector<tuple<uint64_t, addr_t, uint64_t>> m_file_map;
         vector<pair<addr_t, string>> m_exports;
         vector<ImportEntry> m_imports;

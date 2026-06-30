@@ -12,11 +12,12 @@ cfgrip gives you the map. What you do with it is up to you.
 
 For every binary cfgrip processes, it produces:
 
-- **Function list** with addresses and names (entry point, exports, discovered via `call` instructions)
+- **Function list** with addresses, optional end address (from `.pdata`), names (entry point, exports, discovered), and thunk tagging (PLT stubs)
 - **Basic blocks** per function — instruction sequences terminated by branches, calls, returns, or traps
 - **Control flow edges** — successors of each block (direct branches, fall-through, indirect targets)
 - **Import table** — resolved library imports with addresses
 - **Indirect targets** — GOT-resolved calls, jump table entries, register-traced branches, and unresolved ones (marked as such)
+- **Function boundaries** — multiple detection passes (prolog patterns, call targets, tail calls, `.pdata` entries, data-section function pointers) for maximum coverage
 
 With `--clean`, it additionally:
 
@@ -133,8 +134,8 @@ imports: 85
   0x140020290 HeapSize (KERNEL32.dll)
   0x140020298 CreateFileW (KERNEL32.dll)
   0x1400202a0 RtlUnwind (KERNEL32.dll)
-functions: 414
-indirect targets: 1372
+functions: 1975
+indirect targets: 3453
 cfg written to: tests\example1.exe.cfg
 ```
 ---
@@ -384,6 +385,10 @@ The `.cfg` file is structured JSON. Here's what it looks like:
         ...
 ```
 
+Each function now includes optional fields:
+- `end_address` — precise function end when available (from PE `.pdata` exception table), otherwise computed as the maximum instruction address across all blocks
+- `is_thunk` — `true` for PLT stubs and import thunks (functions that only redirect to another address)
+
 ### `--subs-only` output
 
 ```
@@ -501,6 +506,20 @@ Every instruction in `--clean` mode includes `stack_offset` — the RSP delta fr
 
 Same structure as `--clean`, but with `"mode": "subs-only+clean"` to indicate both filters were applied. Function count is reduced to only entry-point-reachable functions, and remaining functions have stack offsets and xrefs.
 
+## function boundary detection
+
+cfgrip discovers functions through multiple detection passes:
+
+| Pass | What it detects | Covers |
+|---|---|---|
+| **Prolog scanning** | `push rbp`, `push r15`/`r14`/`r13`/`r12`/`rbx`/`rdi`/`rsi`, `sub rsp, >=0x20`, `enter` | MSVC x64, GCC, leaf functions, CET (`endbr64`) |
+| **Call targets** | Every `call` instruction target is a function start | Direct and GOT-resolved indirect calls |
+| **Tail calls** | `jmp` instructions targeting prolog candidates | Optimized tail-call chains |
+| **`.pdata` (PE)** | Runtime function entries from the exception handler table | Precise start/end for every x64 PE function |
+| **Data pointers** | 8-byte values in `.rdata`/`.data` pointing into executable code | Function pointers, vtables, callbacks |
+
+Functions with `is_thunk: true` are PLT stubs or import thunks — single-block functions that redirect to another address.
+
 ## building
 
 Requires CMake and a C++17 compiler. Capstone is fetched automatically.
@@ -541,8 +560,31 @@ cmake --build build --config Release
 | **Function discovery** | Entry point | YES |
 | | Exports | YES |
 | | `call` targets | YES |
-| | Prolog scanning (`push rbp`, CET `endbr64`) | YES |
+| | Prolog scanning (MSVC x64, GCC, CET `endbr64`) | YES |
+| | Tail-call detection (`jmp` → function) | YES |
+| | PE `.pdata` (exception handler table) | YES |
+| | Data-section function pointer scan | YES |
+| **Thunk detection** | PLT stubs / import thunks (`is_thunk`) | YES |
+| **Function boundaries** | `end_address` from `.pdata` or max instruction | YES |
 | **Subs-only mode** | `--subs-only` flag | YES |
 | **CFG cleaning** | `--clean` (jump-thread, dead-block prune, stack deltas, xrefs) | YES |
+
+## research
+
+Function boundary detection in this tool is based on the approach described in **"Function Boundary Detection in Stripped Binaries"** (Alves-Foss & Song, 2019), which introduces a multi-heuristic algorithm for locating function starts and ends in stripped x86/x64 binaries.
+
+The paper is available at `papers/Function_Boundary_Detection_in_Stripped_Binaries.pdf`.
+
+**How our implementation maps to the paper's heuristics:**
+
+| Heuristic | Paper description | Our implementation |
+|---|---|---|
+| H1–H4 | Prolog signatures (`push rbp`, callee-saved regs, stack sub, `enter`) | `isProlog()` in `disasm/engine.cpp` — detects `push rbp`, `push r15..rbx`, `sub rsp >= 0x20`, `enter` |
+| H5 | Call-target seeding | Every direct `call` target is a function start |
+| H6 | Jump-to-function (tail call) detection | `jmp` to prolog candidates adds target to function queue |
+| H7 | Exception table parsing | PE `.pdata` RUNTIME_FUNCTION entries give precise start/end |
+| H8 | Data reference analysis | `scanDataPointers()` walks data sections for code pointers |
+
+The paper's key insight is that algorithmic heuristics — without machine learning — can achieve high accuracy on stripped binaries. Our implementation follows this philosophy, using a multi-pass approach where each pass catches functions the others might miss.
 
 

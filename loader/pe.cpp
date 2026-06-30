@@ -120,9 +120,58 @@ bool PELoader::parseHeaders()
         }
     }
 
+    // Collect data section ranges (non-executable readable)
+    for (const auto& s : sections)
+    {
+        if (s.raw_ptr == 0) continue;
+        bool is_exec = (s.characteristics & 0x20000000) != 0;
+        bool is_read = (s.characteristics & 0x40000000) != 0;
+        if (!is_exec && is_read)
+        {
+            addr_t start = s.vaddr;
+            addr_t end = start + (s.vsize ? s.vsize : s.raw_size);
+            m_data_ranges.push_back({start, end});
+        }
+    }
+
+    // Parse .pdata (exception handler table) for precise function boundaries
+    uint32_t pdata_rva = 0;
+    uint32_t pdata_size = 0;
+    uint32_t data_dir_off = (magic == 0x10B) ? opt_hdr_off + 96 : opt_hdr_off + 112;
+    if (magic == 0x20B)
+    {
+        pdata_rva = r32(m_data, data_dir_off + 24);
+        pdata_size = r32(m_data, data_dir_off + 28);
+    }
+    if (pdata_rva && pdata_size >= 12)
+    {
+        uint32_t pdata_off = 0;
+        for (const auto& s : sections)
+        {
+            addr_t va = pdata_rva + m_image_base;
+            if (va >= s.vaddr && va < s.vaddr + (s.vsize ? s.vsize : s.raw_size))
+            {
+                pdata_off = s.raw_ptr + static_cast<uint32_t>(va - s.vaddr);
+                break;
+            }
+        }
+        if (pdata_off)
+        {
+            size_t nentries = pdata_size / 12;
+            for (size_t i = 0; i < nentries; i++)
+            {
+                uint32_t off = pdata_off + i * 12;
+                if (off + 12 > m_data.size()) break;
+                uint32_t begin_rva = r32(m_data, off);
+                uint32_t end_rva = r32(m_data, off + 4);
+                if (begin_rva && end_rva && end_rva > begin_rva)
+                    m_pdata.push_back({begin_rva + m_image_base, end_rva + m_image_base});
+            }
+        }
+    }
+
     bool is_64 = (m_arch == Arch::X64);
     uint32_t import_rva = 0;
-    uint32_t data_dir_off = (magic == 0x10B) ? opt_hdr_off + 96 : opt_hdr_off + 112;
     import_rva = r32(m_data, data_dir_off + 8);
 
     auto rvaToOffset = [&](uint32_t rva) -> uint32_t {
@@ -260,9 +309,19 @@ vector<uint8_t> PELoader::readBytes(addr_t vaddr, size_t size) const
     return result;
 }
 
+vector<pair<addr_t, addr_t>> PELoader::getDataRanges() const
+{
+    return m_data_ranges;
+}
+
 vector<pair<addr_t, addr_t>> PELoader::getExecutableRanges() const
 {
     return m_exec_ranges;
+}
+
+vector<pair<addr_t, addr_t>> PELoader::getRuntimeFunctions() const
+{
+    return m_pdata;
 }
 
 vector<pair<addr_t, string>> PELoader::getExportedFunctions() const

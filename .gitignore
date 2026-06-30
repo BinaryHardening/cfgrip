@@ -1,4 +1,5 @@
 build/
+build_wsl/
 tests/*.subs.cfg
 tests/*.clean.cfg
 tests/*.subs.clean.cfg

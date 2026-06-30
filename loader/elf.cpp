@@ -290,6 +290,19 @@ bool ELFLoader::parseHeader()
             }
         }
 
+        // Collect data section ranges (allocatable, non-executable)
+        for (uint16_t i = 0; i < shnum; i++)
+        {
+            uint64_t sh_flags = 0;
+            size_t so = shoff + i * 64;
+            if (so + 64 > m_data.size()) continue;
+            sh_flags = r64(m_data, so + 8);
+            bool is_exec = (sh_flags & 0x4) != 0;
+            bool is_alloc = (sh_flags & 0x2) != 0;
+            if (is_alloc && !is_exec && sections[i].addr && sections[i].size)
+                m_data_ranges.push_back({sections[i].addr, sections[i].addr + sections[i].size});
+        }
+
         for (uint16_t i = 0; i < shnum; i++)
         {
             string sname = sectionName(sections[i].name_idx);
@@ -389,6 +402,11 @@ vector<uint8_t> ELFLoader::readBytes(addr_t vaddr, size_t size) const
         }
     }
     return {};
+}
+
+vector<pair<addr_t, addr_t>> ELFLoader::getDataRanges() const
+{
+    return m_data_ranges;
 }
 
 vector<pair<addr_t, addr_t>> ELFLoader::getExecutableRanges() const

@@ -56,8 +56,10 @@ struct BasicBlock
 struct Function
 {
     addr_t address;
+    addr_t end_address = 0;
     string name;
     vector<BasicBlock> blocks;
+    bool is_thunk = false;
 };
 
 struct CFG
@@ -135,7 +137,11 @@ struct CFG
             const auto& f = functions[i];
             os << "    {\n";
             os << "      \"address\": \"0x" << hex << f.address << "\",\n";
+            if (f.end_address)
+                os << "      \"end_address\": \"0x" << hex << f.end_address << "\",\n";
             os << "      \"name\": \"" << escapeJSON(f.name) << "\",\n";
+            if (f.is_thunk)
+                os << "      \"is_thunk\": true,\n";
             os << "      \"blocks\": [\n";
             for (size_t j = 0; j < f.blocks.size(); ++j) {
                 const auto& b = f.blocks[j];

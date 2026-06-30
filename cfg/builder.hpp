@@ -18,6 +18,9 @@ class CFGBuilder
         Function buildFunction(addr_t start, const string& name);
         BasicBlock disassembleBlock(addr_t start, addr_t& next);
         set<addr_t> findPrologs();
+        void scanDataPointers();
+        addr_t skipEndbr64(addr_t addr);
+        bool isPLTStub(const Function& func) const;
         void markVisited(addr_t addr);
         bool isVisited(addr_t addr);
 

@@ -57,6 +57,32 @@ bool Disassembler::isProlog(const vector<Instruction>& insts) const
     {
         if (inst.mnemonic == "push" && (inst.operands == "rbp" || inst.operands == "ebp"))
             return true;
+        if (inst.mnemonic == "push")
+        {
+            const string& ops = inst.operands;
+            if (ops == "r15" || ops == "r14" || ops == "r13" || ops == "r12" ||
+                ops == "rbx" || ops == "rdi" || ops == "rsi")
+                return true;
+        }
+        if (inst.mnemonic == "sub")
+        {
+            const string& ops = inst.operands;
+            size_t p = ops.find("rsp");
+            if (p == string::npos) p = ops.find("esp");
+            if (p != string::npos && (p == 0 || ops[p-1] == ' ' || ops[p-1] == ','))
+            {
+                size_t x = ops.rfind("0x");
+                if (x != string::npos && x > p)
+                {
+                    try {
+                        uint64_t val = stoull(ops.substr(x), nullptr, 16);
+                        if (val >= 0x20) return true;
+                    } catch (...) {}
+                }
+            }
+        }
+        if (inst.mnemonic == "enter")
+            return true;
     }
     return false;
 }
