@@ -1,5 +1,10 @@
 build/
 build_wsl/
+cmake-build-*/
+.vs/
+*.swp
+*.swo
+.DS_Store
 tests/*.subs.cfg
 tests/*.clean.cfg
 tests/*.subs.clean.cfg
