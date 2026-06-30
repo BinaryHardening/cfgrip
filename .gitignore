@@ -1,1 +1,4 @@
 build/
+tests/*.subs.cfg
+tests/*.clean.cfg
+tests/*.subs.clean.cfg
