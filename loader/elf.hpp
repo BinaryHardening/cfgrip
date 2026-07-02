@@ -21,6 +21,11 @@ class ELFLoader : public Binary
         vector<pair<addr_t, string>> getExportedFunctions() const override;
         vector<ImportEntry> getImportedFunctions() const override;
         const string& getPath() const override { return m_path; }
+        string getSymbolName(addr_t addr) const override
+        {
+            auto it = m_symbols.find(addr);
+            return it != m_symbols.end() ? it->second : string();
+        }
 
         addr_t getInitArray() const { return m_init_array; }
         addr_t getFiniArray() const { return m_fini_array; }

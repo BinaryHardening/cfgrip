@@ -42,6 +42,10 @@ class Binary
             return {};
         }
         virtual const string& getPath() const = 0;
+        virtual string getSymbolName(addr_t addr) const
+        {
+            return {};
+        }
 
         static unique_ptr<Binary> create(const string& path);
 };
