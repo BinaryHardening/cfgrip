@@ -633,6 +633,8 @@ CFG CFGBuilder::build()
             auto it = imp_map.find(a);
             if (it != imp_map.end()) name = it->second;
         }
+        if (name.empty())
+            name = m_bin->getSymbolName(a);
 
         auto func = buildFunction(a, name);
         if (isEmpty(func)) continue;
@@ -659,7 +661,8 @@ CFG CFGBuilder::build()
             a = skipEndbr64(a);
             if (built.count(a)) continue;
 
-            auto func = buildFunction(a, "");
+            string sym_name = m_bin->getSymbolName(a);
+            auto func = buildFunction(a, sym_name);
             if (isEmpty(func)) continue;
             setEndAddress(func);
             cfg.functions.push_back(func);
