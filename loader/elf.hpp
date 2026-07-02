@@ -50,7 +50,7 @@ class ELFLoader : public Binary
         vector<pair<addr_t, string>> m_exports;
         vector<ImportEntry> m_imports;
         map<addr_t, string> m_symbols;
-        string m_needed_libs;
+        vector<string> m_needed_libs;
 
         addr_t m_init_array;
         size_t m_init_array_size;
