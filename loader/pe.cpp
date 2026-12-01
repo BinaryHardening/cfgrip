@@ -1,6 +1,8 @@
 #include "loader/pe.hpp"
+#include <algorithm>
 #include <fstream>
 #include <cstring>
+#include <limits>
 
 PELoader::PELoader() : m_arch(Arch::X64), m_entry(0), m_image_base(0) {}
 PELoader::~PELoader() {}
@@ -310,43 +312,57 @@ bool PELoader::parseExportTable()
 vector<uint8_t> PELoader::readBytes(addr_t vaddr, size_t size) const
 {
     vector<uint8_t> result;
-    uint32_t off = 0;
-    uint32_t raw_off = 0;
-    uint32_t raw_end = 0;
+    if (m_data.size() < 0x40)
+        return result;
 
-    uint16_t num_sections = r16(m_data, r32(m_data, 0x3C) + 6);
-    uint32_t pe_off = r32(m_data, 0x3C);
-    uint16_t opt_sz = r16(m_data, pe_off + 20);
-    uint32_t sections_off = pe_off + 24 + opt_sz;
+    const size_t pe_off = r32(m_data, 0x3C);
+    if (pe_off > m_data.size() || m_data.size() - pe_off < 24)
+        return result;
 
-    for (uint16_t i = 0; i < num_sections; i++)
+    const size_t num_sections = r16(m_data, pe_off + 6);
+    const size_t opt_sz = r16(m_data, pe_off + 20);
+    const size_t optional_header = pe_off + 24;
+    if (opt_sz > m_data.size() - optional_header)
+        return result;
+    const size_t section_table = optional_header + opt_sz;
+
+    for (size_t i = 0; i < num_sections; i++)
     {
-        uint32_t so = sections_off + i * 40;
-        if (so + 40 > m_data.size()) break;
-        addr_t sva = r32(m_data, so + 12) + m_image_base;
-        uint32_t svs = r32(m_data, so + 8);
-        uint32_t srs = r32(m_data, so + 16);
-        uint32_t srp = r32(m_data, so + 20);
-        addr_t end = sva + (svs ? svs : srs);
-
-        if (vaddr >= sva && vaddr < end)
-        {
-            off = srp + static_cast<uint32_t>(vaddr - sva);
-            raw_off = srp;
-            raw_end = srp + srs;
+        if (i > (numeric_limits<size_t>::max() - section_table) / 40)
+            return result;
+        const size_t so = section_table + i * 40;
+        if (so > m_data.size() || m_data.size() - so < 40)
             break;
-        }
-    }
 
-    if (!off) return result;
+        const addr_t section_va = static_cast<addr_t>(r32(m_data, so + 12)) + m_image_base;
+        const uint64_t virtual_size = r32(m_data, so + 8);
+        const uint64_t raw_size = r32(m_data, so + 16);
+        const uint64_t raw_ptr = r32(m_data, so + 20);
+        const uint64_t section_span = virtual_size ? virtual_size : raw_size;
 
-    size_t available = (raw_end > off) ? (raw_end - off) : 0;
-    size_t to_read = min(size, available);
-    if (off + to_read > m_data.size())
-        to_read = m_data.size() - off;
+        if (vaddr < section_va)
+            continue;
 
-    if (to_read > 0)
+        const uint64_t delta = vaddr - section_va;
+        if (delta >= section_span)
+            continue;
+
+        // virtual bytes beyond SizeOfRawData are zero-filled
+        if (delta >= raw_size || raw_ptr >= m_data.size())
+            return result;
+
+        const uint64_t file_off = raw_ptr + delta;
+        if (file_off >= m_data.size())
+            return result;
+
+        const uint64_t raw_available = raw_size - delta;
+        const uint64_t file_available = m_data.size() - static_cast<size_t>(file_off);
+        const size_t available = static_cast<size_t>(min(raw_available, file_available));
+        const size_t to_read = min(size, available);
+        const size_t off = static_cast<size_t>(file_off);
         result.assign(m_data.begin() + off, m_data.begin() + off + to_read);
+        return result;
+    }
 
     return result;
 }
