@@ -587,4 +587,10 @@ The paper is available at `papers/Function_Boundary_Detection_in_Stripped_Binari
 
 The paper's key insight is that algorithmic heuristics — without machine learning — can achieve high accuracy on stripped binaries. Our implementation follows this philosophy, using a multi-pass approach where each pass catches functions the others might miss.
 
+## contributors
 
+Thanks to everyone who has contributed to `cfgrip`!
+
+<a href="https://github.com/BinaryHardening/cfgrip/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=BinaryHardening/cfgrip" alt="cfgrip contributors" />
+</a>
