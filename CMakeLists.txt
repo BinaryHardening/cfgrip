@@ -30,3 +30,13 @@ target_include_directories(cfgrip PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_include_directories(cfgrip PRIVATE ${capstone_SOURCE_DIR}/include)
 
 target_link_libraries(cfgrip capstone_static)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(pe_raw_offset_bounds
+        tests/pe_raw_offset_bounds.cpp
+        loader/pe.cpp
+    )
+    target_include_directories(pe_raw_offset_bounds PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    add_test(NAME pe_raw_offset_bounds COMMAND pe_raw_offset_bounds)
+endif()
